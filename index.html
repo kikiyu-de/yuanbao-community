@@ -1287,7 +1287,17 @@ var PRIVACY_NOTICE='身份材料仅用于开发者身份核对，不用于无关
 var PROOF_TYPES={campus:[['student_card','学生证'],['chs_i','学信网学籍页面'],['study_certificate','在读证明'],['school_portal','教务系统页面']],social:[['work_badge','工牌'],['employment_certificate','在职证明'],['project','本人开发项目'],['portfolio','本人作品'],['developer_profile','开发者主页截图']]};
 function proofTypes(t){return PROOF_TYPES[t]||PROOF_TYPES.social}
 function proofLabel(k){var all=PROOF_TYPES.campus.concat(PROOF_TYPES.social);var it=all.find(function(x){return x[0]==k});return it?it[1]:'证明材料'}
-function avatarHTML(u,cls){var a=u&&u.avatar;return '<span class="'+(cls||'avatar-view')+'">'+(safeImage(a)?'<img src="'+esc(a)+'" alt="用户头像">':esc(String(u&&u.name||'开').charAt(0)))+'</span>'}
+function __avatarSrc(data){
+ if(!data)return '';
+ /* data URI 本身不能带查询串，用 # 片段做指纹：浏览器视为不同资源，但解码不变 */
+ var h=0;
+ for(var i=0;i<data.length;i+=97){h=(h*31+data.charCodeAt(i))>>>0}
+ return data+'#'+(h.toString(36))+(window.__avRev||0);
+}
+function avatarHTML(u,cls){
+ var a=u&&u.avatar;
+ return '<span class="'+(cls||'avatar-view')+'">'+(safeImage(a)?'<img src="'+esc(__avatarSrc(a))+'" alt="用户头像">':esc(String(u&&u.name||'开').charAt(0)))+'</span>';
+}
 function safeImage(u){return typeof u=='string'&&/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(u)}
 function userRoute(){return SELF_STATUS.must_change_password?'password':!identityReady()?'identity':!SELF_STATUS.evidence_ready?'evidence':'user'}
 function mergeSelfStatus(sess,o){SELF_STATUS=sess||{};if(!sess||!sess.user)return;var row=sess.user,uid=row.uid,entry=byId(o.users,uid);if(entry)Object.assign(entry,{name:row.name,phone:row.phone,avatar:row.avatar||'',school:row.school||'',organization:row.organization||'',developer_type:row.developer_type,campus_ambassador:!!row.campus_ambassador,invite_code:row.invite_code||'',invited_count:row.invited_count||0,inviter:row.inviter||null});}
@@ -1343,7 +1353,13 @@ async function prepareAvatar(file){
 async function uploadCommunityFiles(el){if(communityBusy||proofLoading)return;var prefix=el.id.indexOf('reg_')===0?'reg':'proof',draft=prefix=='reg'?registration:proofDraft;var files=Array.from(el.files||[]);if(!files.length)return;if(draft.documents.length+files.length>5){toast('证明材料最多5份');el.value='';return}var kind=val(prefix+'_proof_kind');proofLoading=true;communityControls(true);el.disabled=true;try{var next=[];for(var f of files){if(!/^(image\/(png|jpeg|webp)|application\/pdf)$/.test(f.type))throw Error('仅支持JPG、PNG、WebP或PDF');if(f.size>2*1024*1024)throw Error(f.name+' 超过2MB，请裁剪或压缩');var data=await readDataUrl(f);next.push({name:f.name.slice(0,160),kind:kind,data:data,size:f.size})}if(JSON.stringify(draft.documents.concat(next)).length>8*1024*1024)throw Error('所选材料总量过大，请压缩后重试');draft.documents=draft.documents.concat(next);updateProofList(prefix);toast('文件已选好，点击保存后才会上传')}catch(e){toast(e.message)}finally{proofLoading=false;communityControls(false);el.disabled=false;el.value=''}}
 async function updateCommunityAvatar(el){
  var TAG='[头像]';
- console.log(TAG,'进入',{id:el&&el.id,n:el&&el.files&&el.files.length,busy:communityBusy,loading:proofLoading});
+ /* 自愈：若忙碌标记长期未复位（上次请求异常中断），直接重置，避免永久卡死 */
+ if(proofLoading&&(Date.now()-(window.__loadingAt||0)>15000)){
+  console.warn(TAG,'检测到忙碌状态卡死，已自动复位');
+  proofLoading=false;communityBusy=false;
+ }
+ window.__loadingAt=Date.now();
+ console.log(TAG,'进入',{id:el&&el.id,n:el&&el.files&&el.files.length,busy:communityBusy,loading:proofLoading,stuckFor:Date.now()-(window.__loadingAt||0)});
  if(communityBusy||proofLoading){console.warn(TAG,'忙碌拦截');toast('正在处理其他操作，请稍后再试');return}
  var f=el.files&&el.files[0];
  if(!f){console.warn(TAG,'未取到文件');return}
@@ -1364,7 +1380,13 @@ async function updateCommunityAvatar(el){
    if(!r||!r.avatar)throw Error('服务端未返回头像');
    me.avatar=r.avatar;
    var u=byId(db.users,me.id);if(u)u.avatar=r.avatar;
+   window.__avRev=(window.__avRev||0)+1;
    snapNow();render(true);
+   /* 立即回写页面上的头像元素，避免整页重绘时序问题 */
+   (function(){
+    var box=document.querySelector('.hero .av');
+    if(box){box.innerHTML='<img src="'+esc(__avatarSrc(r.avatar))+'" alt="用户头像">'}
+   })();
    console.log(TAG,'本地已更新',{meLen:(me.avatar||'').length,hasImg:!!document.querySelector('.hero .av img')});
    toast('头像已更新');
   }
@@ -1372,7 +1394,7 @@ async function updateCommunityAvatar(el){
   console.error(TAG,'失败',e);
   toast('头像设置失败：'+e.message);
  }finally{
-  proofLoading=false;el.disabled=false;
+  proofLoading=false;window.__loadingAt=0;el.disabled=false;
   try{el.value=''}catch(_){}
  }
 }
@@ -1388,7 +1410,7 @@ async function resetCommunityPassword(uid){if(mode!='admin'||communityBusy)retur
 function communityText(t){return String(t||'').split('元宝搜索开发者中心').join('元宝搜索开发者社区').split(String.fromCharCode(24037,20316,21488)).join('社区').split('社会开发者').join('独立开发者')}
 function communityRules(t){var v=communityText(t);if(v.indexOf('社区账号与身份材料')<0)v+='\n\n社区账号与身份材料\n1. 支持自主注册与管理员开户，初始密码为手机号后6位，首次进入须修改密码。\n2. 身份选择后不可自行修改，管理员可以调整；校园大使仅管理员指定，归高校开发者榜及总榜。\n3. 用户须提交当前身份的真实证明材料，材料仅本人及管理员可查看，不公开展示。提交后即可使用，不代表已认证；请遮盖无关敏感信息，禁止冒用和造假。';return v}
 
-var APP_VER='2026-12-10-1755';
+var APP_VER='2026-12-10-1802';
 /* 兜底：iOS/部分浏览器选择同名文件、或 DOM 重建后 change 不触发，改用轮询监测 input.files */
 setInterval(function(){
  if(proofLoading)return;
