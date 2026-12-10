@@ -549,6 +549,19 @@ async function toggleTask(tid){
   t.enabled=next;await refresh();toast(next?'已启用':'已暂停');
  }catch(e){toast('操作失败：'+(e.message||e))}
 }
+async function adminPasswordChange(){
+ var o=val('apw_old'),n=val('apw_new'),c=val('apw_cfm');
+ if(!o||!n){toast('请填写当前密码和新密码');return}
+ if(n!==c){toast('两次输入的新密码不一致');return}
+ if(n.length<10){toast('新密码至少 10 位');return}
+ if(!/[A-Za-z]/.test(n)||!/[0-9]/.test(n)){toast('新密码需同时包含字母和数字');return}
+ try{
+  var r=await centerApi('admin_password_change',{old_password:o,new_password:n});
+  if(r&&r.error)throw new Error(r.error);
+  ['apw_old','apw_new','apw_cfm'].forEach(function(id){var e=document.getElementById(id);if(e)e.value=''});
+  toast('后台密码已更新（已使用加密存储）');
+ }catch(e){toast('修改失败：'+(e.message||e))}
+}
 async function adminDeleteUser(uid){
  try{
   var r=await centerApi('admin_delete_user',{uid:uid});
@@ -976,6 +989,10 @@ function vAcct(){
  var m=mo();users.forEach(function(u){var ps=db.parts.filter(function(p){return p.uid==u.id});
  h+='<tr><td>'+esc(u.name)+devBadge(u)+'</td><td>'+esc(affiliation(u))+'</td><td>'+esc(u.phone)+'</td><td><b>'+esc(u.invite_code||'—')+'</b>'+(u.inviter_name?'<br><span class="mut">由 '+esc(u.inviter_name)+' 邀请</span>':'')+'</td><td>'+(u.invited_count||0)+' 人</td><td>'+pts(u.id)+'</td><td>'+gain(u.id,m)+'</td><td>'+ps.filter(function(p){var s=pst(p);return s=='doing'||s=='submitted'||s=='revise'}).length+' / '+ps.filter(function(p){return pst(p)=='approved'}).length+'</td><td><button class="ghost" data-a="adminevidence" data-v="'+u.id+'">身份材料（'+(u.evidence_count||0)+'）</button><button class="ghost" data-a="adminidentity" data-v="'+u.id+'">调整身份</button><button class="ghost" data-a="award" data-v="'+u.id+'">调分</button><button class="ghost" data-a="rpwd" data-v="'+u.id+'">重置密码</button><button class="ghost" data-a="delu" data-v="'+u.id+'">删除</button></td></tr>'});
  if(!users.length)h+='<tr><td colspan="9"><p class="empty">该分类暂无用户</p></td></tr>';
+
+ h+='<section class="card"><h3>修改后台密码<small>密码以加密哈希存储</small></h3>'
+  +'<div class="wform"><input id="apw_old" type="password" placeholder="当前密码"><input id="apw_new" type="password" placeholder="新密码（至少10位，含字母和数字）"><input id="apw_cfm" type="password" placeholder="确认新密码"></div>'
+  +'<div class="row" style="margin-top:12px"><button class="btn" data-a="admpwd">保存新密码</button><span class="mut" style="font-size:12px">修改后其他设备上的后台登录会失效，需用新密码重新登录</span></div></section>';
  return h+'</table></div></section>';
 }
 
@@ -1124,6 +1141,7 @@ function act(a,v){var t,r,u,o,s,n,keep=true;
  else if(a=='tog'){toggleTask(v);return}
  else if(a=='claim'){}
  else if(a=='delt'){delTask(v);return}
+ else if(a=='admpwd'){adminPasswordChange();return}
  else if(a=='pst'){var nst=(pf.st==v?'':v);pf.st=nst;pf.sel={};pf.all=false;if(nst)atk='review'}
  else if(a=='freset'){pf={q:'',tid:'',st:'',school:'',from:'',to:'',sel:{},all:false}}
  else if(a=='cb'){pf.all=checked('cAll');pf.sel={};if(pf.all)filterSubs().forEach(function(s){pf.sel[s.id]=1})}
