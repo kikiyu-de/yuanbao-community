@@ -431,7 +431,8 @@ async function fetchAll(){
  o.users=(b.users||[]).map(function(u){return {id:u.id,name:u.name,school:u.school||'',phone:u.phone,avatar:u.avatar||'',
    evidence_count:u.evidence_count||0,evidence_type:u.evidence_type||'',developer_type:dtype(u.developer_type),
    organization:u.organization||'',campus_ambassador:!!u.campus_ambassador,invite_code:u.invite_code||'',
-   invited_by:u.invited_by||'',inviter_name:u.inviter_name||'',invited_count:u.invited_count||0}});
+   invited_by:u.invited_by||'',inviter_name:u.inviter_name||'',invited_count:u.invited_count||0,
+   created:Number(u.created_at)||0}});
  o.tasks=(b.tasks||[]).map(function(t){return {id:t.id,title:t.title,cat:t.cat,desc:t.desc,pts:t.pts,
    start:Number(t.start)||0,deadline:Number(t.deadline)||0,quota:t.quota||0,fields:t.fields||[],review:t.review,
    multi:t.multi,allowRevise:t.allowRevise,schools:t.schools||[],enabled:t.enabled,created:Number(t.created)||0}});
@@ -548,19 +549,6 @@ async function toggleTask(tid){
   if(r&&r.error)throw new Error(r.error);
   t.enabled=next;await refresh();toast(next?'已启用':'已暂停');
  }catch(e){toast('操作失败：'+(e.message||e))}
-}
-async function adminPasswordChange(){
- var o=val('apw_old'),n=val('apw_new'),c=val('apw_cfm');
- if(!o||!n){toast('请填写当前密码和新密码');return}
- if(n!==c){toast('两次输入的新密码不一致');return}
- if(n.length<10){toast('新密码至少 10 位');return}
- if(!/[A-Za-z]/.test(n)||!/[0-9]/.test(n)){toast('新密码需同时包含字母和数字');return}
- try{
-  var r=await centerApi('admin_password_change',{old_password:o,new_password:n});
-  if(r&&r.error)throw new Error(r.error);
-  ['apw_old','apw_new','apw_cfm'].forEach(function(id){var e=document.getElementById(id);if(e)e.value=''});
-  toast('后台密码已更新（已使用加密存储）');
- }catch(e){toast('修改失败：'+(e.message||e))}
 }
 async function adminDeleteUser(uid){
  try{
@@ -703,10 +691,10 @@ function importAccountRows(rows){rows=rows.filter(function(r){return r.some(func
  if(!list.length){toast('成功开通 0 个账号；重复跳过 '+dup+' 个；无效 '+bad+' 行');return}
  adminAddUsers(list).then(function(){toast('成功开通 '+ok+' 个账号；重复跳过 '+dup+' 个；无效 '+bad+' 行')})}
 function exportUsers(){var w=wk(),m=mo();
- var rows=[['姓名','开发者身份','学校','公司 / 组织','校园大使','电话','当前积分','本周获得','本月获得','本半年获得','进行中任务','已完成任务']];
+ var rows=[['姓名','开发者身份','学校','公司 / 组织','校园大使','电话','注册时间','当前积分','本周获得','本月获得','本半年获得','进行中任务','已完成任务']];
  byName(db.users).forEach(function(u){
   var ps=db.parts.filter(function(p){return p.uid==u.id});
-  rows.push([u.name,devLabel(u),u.school,u.organization||'',isAmbassador(u)?'是':'否',u.phone,pts(u.id),gain(u.id,w),gain(u.id,m),gain(u.id,hy()),
+  rows.push([u.name,devLabel(u),u.school,u.organization||'',isAmbassador(u)?'是':'否',u.phone,(u.created?ff(u.created):''),pts(u.id),gain(u.id,w),gain(u.id,m),gain(u.id,hy()),
    ps.filter(function(p){var s=pst(p);return s=='doing'||s=='submitted'||s=='revise'}).length,
    ps.filter(function(p){return pst(p)=='approved'}).length])});
  dl(buildXlsx([{name:'用户列表',rows:rows}]),'用户列表_'+stamp()+'.xlsx')}
@@ -985,14 +973,10 @@ function vAcct(){
  h+='<section class="card"><h3>手动新增用户</h3><div class="wform"><input id="nu" placeholder="姓名（必填）"><input id="np" type="tel" maxlength="11" placeholder="手机号（11位，必填）"><input id="ns" placeholder="学校（选填）"><input id="no" placeholder="公司 / 组织（选填）"><span class="mut">账号开通后，由用户首次登录选择社会或高校开发者身份。</span><button class="btn" data-a="addu">新增并开通</button></div></section></div>';
  var groups=[['all','全部用户'],['social','独立开发者'],['campus','高校开发者'],['ambassador','高校开发者·校园大使'],['unset','待选择身份']];
  var users=byName(db.users).filter(function(u){return ug=='all'||(ug=='ambassador'?isAmbassador(u):ug=='unset'?!devType(u):devType(u)==ug)});
- h+='<section class="card"><div class="sub-h"><h3>用户列表<small>共 '+db.users.length+' 人</small></h3><button class="btn btn-s" data-a="expusers">导出 Excel</button></div><div class="acct-filter">'+groups.map(function(g){var count=db.users.filter(function(u){return g[0]=='all'||(g[0]=='ambassador'?isAmbassador(u):g[0]=='unset'?!devType(u):devType(u)==g[0])}).length;return '<a class="'+(ug==g[0]?'on':'')+'" data-a="ug" data-v="'+g[0]+'">'+g[1]+' '+count+'</a>'}).join('')+'</div><div class="tw"><table><tr><th>姓名 / 身份</th><th>学校 / 组织</th><th>电话</th><th>邀请码 / 邀请人</th><th>成功邀请</th><th>当前积分</th><th>本月获得</th><th>任务（进行/完成）</th><th>操作</th></tr>';
+ h+='<section class="card"><div class="sub-h"><h3>用户列表<small>共 '+db.users.length+' 人</small></h3><button class="btn btn-s" data-a="expusers">导出 Excel</button></div><div class="acct-filter">'+groups.map(function(g){var count=db.users.filter(function(u){return g[0]=='all'||(g[0]=='ambassador'?isAmbassador(u):g[0]=='unset'?!devType(u):devType(u)==g[0])}).length;return '<a class="'+(ug==g[0]?'on':'')+'" data-a="ug" data-v="'+g[0]+'">'+g[1]+' '+count+'</a>'}).join('')+'</div><div class="tw"><table><tr><th>姓名 / 身份</th><th>学校 / 组织</th><th>电话</th><th>注册时间</th><th>邀请码 / 邀请人</th><th>成功邀请</th><th>当前积分</th><th>本月获得</th><th>任务（进行/完成）</th><th>操作</th></tr>';
  var m=mo();users.forEach(function(u){var ps=db.parts.filter(function(p){return p.uid==u.id});
- h+='<tr><td>'+esc(u.name)+devBadge(u)+'</td><td>'+esc(affiliation(u))+'</td><td>'+esc(u.phone)+'</td><td><b>'+esc(u.invite_code||'—')+'</b>'+(u.inviter_name?'<br><span class="mut">由 '+esc(u.inviter_name)+' 邀请</span>':'')+'</td><td>'+(u.invited_count||0)+' 人</td><td>'+pts(u.id)+'</td><td>'+gain(u.id,m)+'</td><td>'+ps.filter(function(p){var s=pst(p);return s=='doing'||s=='submitted'||s=='revise'}).length+' / '+ps.filter(function(p){return pst(p)=='approved'}).length+'</td><td><button class="ghost" data-a="adminevidence" data-v="'+u.id+'">身份材料（'+(u.evidence_count||0)+'）</button><button class="ghost" data-a="adminidentity" data-v="'+u.id+'">调整身份</button><button class="ghost" data-a="award" data-v="'+u.id+'">调分</button><button class="ghost" data-a="rpwd" data-v="'+u.id+'">重置密码</button><button class="ghost" data-a="delu" data-v="'+u.id+'">删除</button></td></tr>'});
- if(!users.length)h+='<tr><td colspan="9"><p class="empty">该分类暂无用户</p></td></tr>';
-
- h+='<section class="card"><h3>修改后台密码<small>密码以加密哈希存储</small></h3>'
-  +'<div class="wform"><input id="apw_old" type="password" placeholder="当前密码"><input id="apw_new" type="password" placeholder="新密码（至少10位，含字母和数字）"><input id="apw_cfm" type="password" placeholder="确认新密码"></div>'
-  +'<div class="row" style="margin-top:12px"><button class="btn" data-a="admpwd">保存新密码</button><span class="mut" style="font-size:12px">修改后其他设备上的后台登录会失效，需用新密码重新登录</span></div></section>';
+ h+='<tr><td>'+esc(u.name)+devBadge(u)+'</td><td>'+esc(affiliation(u))+'</td><td>'+esc(u.phone)+'</td><td class="mut" style="white-space:nowrap">'+(u.created?ff(u.created):'—')+'</td><td><b>'+esc(u.invite_code||'—')+'</b>'+(u.inviter_name?'<br><span class="mut">由 '+esc(u.inviter_name)+' 邀请</span>':'')+'</td><td>'+(u.invited_count||0)+' 人</td><td>'+pts(u.id)+'</td><td>'+gain(u.id,m)+'</td><td>'+ps.filter(function(p){var s=pst(p);return s=='doing'||s=='submitted'||s=='revise'}).length+' / '+ps.filter(function(p){return pst(p)=='approved'}).length+'</td><td><button class="ghost" data-a="adminevidence" data-v="'+u.id+'">身份材料（'+(u.evidence_count||0)+'）</button><button class="ghost" data-a="adminidentity" data-v="'+u.id+'">调整身份</button><button class="ghost" data-a="award" data-v="'+u.id+'">调分</button><button class="ghost" data-a="rpwd" data-v="'+u.id+'">重置密码</button><button class="ghost" data-a="delu" data-v="'+u.id+'">删除</button></td></tr>'});
+ if(!users.length)h+='<tr><td colspan="10"><p class="empty">该分类暂无用户</p></td></tr>';
  return h+'</table></div></section>';
 }
 
@@ -1141,7 +1125,6 @@ function act(a,v){var t,r,u,o,s,n,keep=true;
  else if(a=='tog'){toggleTask(v);return}
  else if(a=='claim'){}
  else if(a=='delt'){delTask(v);return}
- else if(a=='admpwd'){adminPasswordChange();return}
  else if(a=='pst'){var nst=(pf.st==v?'':v);pf.st=nst;pf.sel={};pf.all=false;if(nst)atk='review'}
  else if(a=='freset'){pf={q:'',tid:'',st:'',school:'',from:'',to:'',sel:{},all:false}}
  else if(a=='cb'){pf.all=checked('cAll');pf.sel={};if(pf.all)filterSubs().forEach(function(s){pf.sel[s.id]=1})}
