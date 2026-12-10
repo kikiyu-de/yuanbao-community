@@ -1247,7 +1247,7 @@ document.addEventListener('keydown',function(e){if(e.key=='Escape'&&adminIdentit
 document.addEventListener('change',async function(e){var t=e.target,f=t.files&&t.files[0];if(!f)return;
  try{
    if(t.id=='reg_proof_files'||t.id=='proof_proof_files'){await uploadCommunityFiles(t);return}
-   if(t.id=='reg_avatar_file'||t.id=='profile_avatar_file'){await updateCommunityAvatar(t);return}
+   if(t.id=='reg_avatar_file'||t.id=='profile_avatar_file'){console.log('[头像] change 事件触发');await updateCommunityAvatar(t);return}
    if(t.id=='uimgf'){var st=upload.state,add=Array.from(t.files).slice(0,st.max-st.images.length);
    for(var i=0;i<add.length;i++){var fl=add[i];if(fl.size>8*1024*1024){toast(fl.name+' 超过 8MB，未上传');continue}
     var it={id:'f'+nid('f'),name:fl.name,size:fl.size};await saveUploadItem(it,fl);st.images.push(it)}
@@ -1388,7 +1388,23 @@ async function resetCommunityPassword(uid){if(mode!='admin'||communityBusy)retur
 function communityText(t){return String(t||'').split('元宝搜索开发者中心').join('元宝搜索开发者社区').split(String.fromCharCode(24037,20316,21488)).join('社区').split('社会开发者').join('独立开发者')}
 function communityRules(t){var v=communityText(t);if(v.indexOf('社区账号与身份材料')<0)v+='\n\n社区账号与身份材料\n1. 支持自主注册与管理员开户，初始密码为手机号后6位，首次进入须修改密码。\n2. 身份选择后不可自行修改，管理员可以调整；校园大使仅管理员指定，归高校开发者榜及总榜。\n3. 用户须提交当前身份的真实证明材料，材料仅本人及管理员可查看，不公开展示。提交后即可使用，不代表已认证；请遮盖无关敏感信息，禁止冒用和造假。';return v}
 
+var APP_VER='2026-12-10-1755';
+/* 兜底：iOS/部分浏览器选择同名文件、或 DOM 重建后 change 不触发，改用轮询监测 input.files */
+setInterval(function(){
+ if(proofLoading)return;
+ ['profile_avatar_file','reg_avatar_file'].forEach(function(id){
+  var el=document.getElementById(id);
+  if(!el||!el.files||!el.files.length)return;
+  var f=el.files[0];
+  if(el.__lastFile===f)return;
+  el.__lastFile=f;
+  console.log('[头像] 轮询兜底触发',f.name);
+  updateCommunityAvatar(el);
+ });
+},1200);
+console.log('[社区版本] '+APP_VER);
 (async function boot(){
+ console.log('[社区] 启动 '+APP_VER);
  render();
  try{await load()}catch(e){
   document.getElementById('app').innerHTML='<div class="login"><div class="lcard"><div class="bd big">'+logo()+'</div><h1>元宝搜索开发者社区</h1><p class="sub">数据加载失败，请检查网络后刷新页面</p><button class="btn" onclick="location.reload()">重新加载</button></div></div>';
