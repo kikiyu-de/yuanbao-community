@@ -163,6 +163,10 @@ input:focus,textarea:focus,select:focus{box-shadow:0 0 0 3px #008A5A14}.card,.ta
 .task-reward b{font-size:13px;line-height:1.6;font-weight:600;overflow-wrap:anywhere}
 .task-example{background:#F4F5F6;border-radius:9px;padding:8px 10px;color:#7A8690;font-size:12px;line-height:1.6;display:flex;gap:6px;margin-top:6px}
 .task-example b{color:#5A666F;font-weight:600;flex-shrink:0}
+.fe-hint{font-weight:400;font-size:12px;color:#9AA6B0;margin-left:8px;line-height:1.5}
+.frow-ex{display:grid;grid-template-columns:86px 1fr;gap:8px;margin-top:6px;margin-bottom:2px}
+.frow-ex .fe-lb{font-size:11px;color:#9AA6B0;text-align:right;padding-top:9px}
+.frow-ex input{font-size:12px;padding:7px 10px;background:#FAFBFC}
 @media(max-width:600px){.register-card,.proof-card{padding:24px 20px}.identity-title{flex-direction:column;text-align:center}.profile-tools{gap:8px}.hero{flex-wrap:wrap}.proof-document{padding:10px}.lcard h1{line-height:1.5}.task-validity b{font-size:12px}}
 
 </style></head><body><div id="app"></div><div id="toast"></div><script>var SUPABASE_URL="https://ieajpdcvpwurmantuvaq.supabase.co",SUPABASE_KEY="sb_publishable_oc64AcZFAWNkNOJvkkA-8w_uFVqpeVX";
@@ -849,11 +853,10 @@ function vSubmit(){
  var p=myP(me.id,t.id)||{try:0};
  var h='<a class="back" data-a="back">← 返回</a><section class="card"><h3>提交任务<small>材料要求由运营配置，按下方表单填写即可</small></h3>';
  h+='<div class="info"><div><span>任务名称</span><b>'+esc(t.title)+'</b></div><div><span>用户姓名</span><b>'+esc(me.name)+'</b></div><div><span>开发者身份</span><b>'+devLabel(me)+'</b></div><div><span>学校 / 组织</span><b>'+esc(affiliation(me))+'</b></div><div><span>账号ID</span><b>'+esc(me.id)+'</b></div><div><span>提交时间</span><b>'+ff(now())+'</b></div></div>';
- if(t.example)h+='<div class="task-example"><b>💡 填写参考：</b><span>'+esc(t.example)+'</span></div>';
  if((p.try||0)>0){var last=curSub(p);if(last&&last.st=='revise')h+='<div class="warn">上次审核意见：'+esc((lastRev(last)||{}).reason||'')+'</div>'}
  if(!t.fields||!t.fields.length)h+='<div class="tip">该任务无需提交材料，点击下方按钮即可完成。</div>';
  t.fields.forEach(function(f,i){
-  h+='<div class="fld"><div class="fl">'+esc(f.label)+(f.req?' <span class="req">*</span>':' <span class="mut">（选填）</span>')+'</div>';
+  h+='<div class="fld"><div class="fl">'+esc(f.label)+(f.req?' <span class="req">*</span>':' <span class="mut">（选填）</span>')+(f.example?'<span class="fe-hint">💡 填写参考：'+esc(f.example)+'</span>':'')+'</div>';
   if(f.type=='text')h+='<input id="f'+i+'" placeholder="请填写'+esc(f.label)+'">';
   else if(f.type=='textarea')h+='<textarea id="f'+i+'" placeholder="请填写'+esc(f.label)+'（'+(f.max||600)+'字以内）"></textarea>';
   else if(f.type=='link')h+='<input id="f'+i+'" placeholder="https://">';
@@ -958,7 +961,7 @@ function vReview(){
 function vPub(){
  var d=editTask;
  if(!d){d={id:'',title:'',cat:'其他',desc:'',reward:'',example:'',pts:20,start:'',deadline:'',quota:0,review:1,multi:0,allowRevise:1,schools:[],enabled:1,
-  fields:[{k:'text',label:'文字填写：任务说明',type:'text',req:1}]};editTask=d}
+  fields:[{k:'text',label:'文字填写：任务说明',type:'text',req:1,example:''}]};editTask=d}
  var CATS=['产品体验','线下活动','拉新推广','内容创作','日常活跃','其他'];
  var schs=[];db.users.forEach(function(u){if(u.school&&!inArr(schs,u.school))schs.push(u.school)});
  var h='<section class="card"><div class="sub-h"><h3>'+(d.id?'编辑任务':'发布新任务')+'<small>用户提交页面将按下方配置自动生成</small></h3><div class="row" style="gap:8px">'+(d.id?'<button class="ghost" data-a="newtask">新建任务</button>':'')+'<button class="btn" data-a="savetask">'+(d.id?'保存修改':'发布任务')+'</button></div></div>';d.ts=d.ts||'新的发布表单';
@@ -976,9 +979,8 @@ function vPub(){
  h+='<div class="fg full"><label class="t">参与范围</label><div class="inl"><span>全部用户</span></div></div></div>';
   /* 提交字段 */
  h+='<h3 style="margin-top:22px">用户提交内容<small>自由组合文字、图片、文件、链接，最多 8 项</small></h3><div class="mut" style="margin-bottom:6px">下图即为用户端任务提交页将要展示的字段</div>';
- (d.fields||[]).forEach(function(f,i){h+='<div class="frow"><span class="ft">'+(i+1)+'</span><input class="q_fl" data-i="'+i+'" value="'+esc(f.label)+'" placeholder="字段名称，如：实践心得"><select class="q_ft" data-i="'+i+'">'+Object.keys(FT).map(function(k){return '<option value="'+k+'"'+(f.type==k?' selected':'')+'>'+FT[k]+'</option>'}).join('')+'</select><label class="chk"><input type="checkbox" class="q_fr" data-i="'+i+'" '+(f.req?'checked':'')+'> 必填</label><button class="ghost" data-a="fup" data-v="'+i+'">↑</button><button class="ghost" data-a="fdn" data-v="'+i+'">↓</button><button class="ghost" data-a="fdel" data-v="'+i+'">删</button></div>'});
+ (d.fields||[]).forEach(function(f,i){h+='<div class="frow"><span class="ft">'+(i+1)+'</span><input class="q_fl" data-i="'+i+'" value="'+esc(f.label)+'" placeholder="字段名称，如：实践心得"><select class="q_ft" data-i="'+i+'">'+Object.keys(FT).map(function(k){return '<option value="'+k+'"'+(f.type==k?' selected':'')+'>'+FT[k]+'</option>'}).join('')+'</select><label class="chk"><input type="checkbox" class="q_fr" data-i="'+i+'" '+(f.req?'checked':'')+'> 必填</label><button class="ghost" data-a="fup" data-v="'+i+'">↑</button><button class="ghost" data-a="fdn" data-v="'+i+'">↓</button><button class="ghost" data-a="fdel" data-v="'+i+'">删</button></div>'+'<div class="frow-ex"><span class="fe-lb">填写提示</span><input class="q_fe" data-i="'+i+'" value="'+esc(f.example||'')+'" placeholder="选填：该字段的填写参考，用户端会以灰色小字显示在字段名后面"></div>'});
  h+='<div class="row" style="justify-content:flex-start;margin-top:12px"><button class="ghost big" data-a="fadd">＋ 添加提交字段</button>'+(d.fields&&d.fields.length?'<button class="ghost big" data-a="fclear">清空字段（无需提交材料）</button>':'<span class="mut">当前无需用户提交材料</span>')+'</div>';
- h+='<div class="fg full" style="margin-top:18px"><label class="t">填写参考示例</label><textarea id="q_example" placeholder="给用户的填写提示，例如：示例：我在使用元宝搜索完成课程调研时，通过多轮追问快速定位到了权威资料……（选填，将以灰色小字提示展示在用户提交页）">'+esc(d.example||'')+'</textarea></div>';
  return h+'</section>'}
 function vTaskList(){
  var h='<section class="card"><div class="sub-h"><h3>已发布任务<small>共 '+db.tasks.length+' 个</small></h3></div>';
@@ -1079,6 +1081,7 @@ function syncPub(){
  document.querySelectorAll('.q_fl').forEach(function(e){var i=+e.getAttribute('data-i');if(d.fields[i])d.fields[i].label=e.value});
  document.querySelectorAll('.q_ft').forEach(function(e){var i=+e.getAttribute('data-i');if(d.fields[i])d.fields[i].type=e.value});
  document.querySelectorAll('.q_fr').forEach(function(e){var i=+e.getAttribute('data-i');if(d.fields[i])d.fields[i].req=e.checked?1:0});
+ document.querySelectorAll('.q_fe').forEach(function(e){var i=+e.getAttribute('data-i');if(d.fields[i])d.fields[i].example=e.value});
  d.fields.forEach(function(f,i){f.k=i+1;if(!f.max&&(f.type=='textarea'||f.type=='image'))f.max=f.type=='image'?9:600});
  return d}
 
@@ -1163,7 +1166,7 @@ function act(a,v){var t,r,u,o,s,n,keep=true;
  else if(a=='dosubmit')doSubmit();
  else if(a=='rmimg'){upload.state.images.splice(+v,1);renderFiles()}
  else if(a=='rmfile'){upload.state.files.splice(+v,1);renderFiles()}
- else if(a=='fadd'){syncPub();if(editTask.fields.length>=8){toast('最多 8 项');return}editTask.fields.push({k:editTask.fields.length+1,type:'text',label:'新的提交项',req:1});render(true)}
+ else if(a=='fadd'){syncPub();if(editTask.fields.length>=8){toast('最多 8 项');return}editTask.fields.push({k:editTask.fields.length+1,type:'text',label:'新的提交项',req:1,example:''});render(true)}
  else if(a=='fdel'){syncPub();editTask.fields.splice(+v,1);render(true)}
  else if(a=='fup'){syncPub();var i=+v;if(i>0){var f=editTask.fields.splice(i,1)[0];editTask.fields.splice(i-1,0,f)}render(true)}
  else if(a=='fdn'){syncPub();var j2=+v;if(j2<editTask.fields.length-1){var g=editTask.fields.splice(j2,1)[0];editTask.fields.splice(j2+1,0,g)}render(true)}
@@ -1433,7 +1436,7 @@ async function resetCommunityPassword(uid){if(mode!='admin'||communityBusy)retur
 function communityText(t){return String(t||'').split('元宝搜索开发者中心').join('元宝搜索开发者社区').split(String.fromCharCode(24037,20316,21488)).join('社区').split('社会开发者').join('独立开发者')}
 function communityRules(t){var v=communityText(t);if(v.indexOf('社区账号与身份材料')<0)v+='\n\n社区账号与身份材料\n1. 支持自主注册与管理员开户，初始密码为手机号后6位，首次进入须修改密码。\n2. 身份选择后不可自行修改，管理员可以调整；校园大使仅管理员指定，归高校开发者榜及总榜。\n3. 用户须提交当前身份的真实证明材料，材料仅本人及管理员可查看，不公开展示。提交后即可使用，不代表已认证；请遮盖无关敏感信息，禁止冒用和造假。';return v}
 
-var APP_VER='2026-12-11-1455';
+var APP_VER='2026-12-11-1525';
 /* 兜底：iOS/部分浏览器选择同名文件、或 DOM 重建后 change 不触发，改用轮询监测 input.files */
 setInterval(function(){
  if(proofLoading)return;
