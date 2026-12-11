@@ -873,18 +873,18 @@ function vRecord(){
 function vRules(){
  return '<section class="card"><h3>活动规则</h3><div class="rules">'+esc(db.rules).split('\n').join('<br>')+'</div></section>'}
 
-function rankUsers(group,from){return db.users.filter(function(u){return group=='all'||devType(u)==group}).map(function(u,i){return {u:u,s:gain(u.id,from),order:i}}).sort(function(a,b){return b.s-a.s||a.order-b.order})}
+function rankUsers(group,from){return db.users.filter(function(u){return group=='all'||(group=='ambassador'?isAmbassador(u):devType(u)==group)}).map(function(u,i){return {u:u,s:gain(u.id,from),order:i}}).sort(function(a,b){return b.s-a.s||a.order-b.order})}
 function vRank(){
- var start=rk=='week'?wk():rk=='month'?mo():hy(),L=rankUsers(rg,start),G=[['all','总榜'],['social','独立开发者榜'],['campus','高校开发者榜']],period=rk=='week'?'周榜':rk=='month'?'月榜':'半年榜',label=G.find(function(x){return x[0]==rg})[1];
+ var start=rk=='week'?wk():rk=='month'?mo():hy(),L=rankUsers(rg,start),G=[['all','总榜'],['social','独立开发者榜'],['campus','高校开发者榜'],['ambassador','校园大使榜']],period=rk=='week'?'周榜':rk=='month'?'月榜':'半年榜',label=G.find(function(x){return x[0]==rg})[1];
  var desc=rk=='week'?'按本周（周一 0 点起）新获得的积分排名':rk=='month'?'按本月（1 日 0 点起）新获得的积分排名':'按'+(new Date(start).getMonth()<6?'上半年（1 月 1 日':'下半年（7 月 1 日')+' 0 点起）累计获得的积分排名';
- var h='<div class="rank-head"><div><h2>开发者积分排行</h2><p class="mut">独立开发者与高校开发者共同参与，记录每一份成长。</p></div>'+devBadge(me)+'</div><div class="rank-scope" role="group" aria-label="榜单范围">'+G.map(function(g){var count=db.users.filter(function(u){return g[0]=='all'||devType(u)==g[0]}).length;return '<a role="button" tabindex="0" class="'+(rg==g[0]?'on':'')+'" data-a="rg" data-v="'+g[0]+'">'+g[1]+'<span class="scope-count">'+count+' 人</span></a>'}).join('')+'</div>';
+ var h='<div class="rank-head"><div><h2>开发者积分排行</h2><p class="mut">独立开发者与高校开发者共同参与，记录每一份成长。</p></div>'+devBadge(me)+'</div><div class="rank-scope" role="group" aria-label="榜单范围">'+G.map(function(g){var count=db.users.filter(function(u){return g[0]=='all'||(g[0]=='ambassador'?isAmbassador(u):devType(u)==g[0])}).length;return '<a role="button" tabindex="0" class="'+(rg==g[0]?'on':'')+'" data-a="rg" data-v="'+g[0]+'">'+g[1]+'<span class="scope-count">'+count+' 人</span></a>'}).join('')+'</div>';
  h+='<div class="rank-subhead"><b>'+label+' · '+period+'</b><div class="seg rank-period">'+[['week','周榜'],['month','月榜'],['half','半年榜']].map(function(k){return '<a role="button" tabindex="0" class="'+(rk==k[0]?'on':'')+'" data-a="rk" data-v="'+k[0]+'">'+k[1]+'</a>'}).join('')+'</div></div><p class="mut">'+desc+'</p>';
  var index=L.findIndex(function(x){return x.u.id==me.id});
  if(index>=0)h+='<div class="rank-current"><span>我的'+label+'排名 <b>第 '+(index+1)+' 名</b></span><span>本期积分 <b>'+L[index].s+'</b></span><span class="mut">共 '+L.length+' 位开发者</span></div>';
- else h+='<div class="tip">你当前为'+devLabel(me)+'，不参与'+label+'；可切换总榜或对应身份榜查看个人排名。</div>';
+ else h+='<div class="tip">你当前为'+devLabel(me)+(rg=='ambassador'?'，仅校园大使参与此榜':'')+'，不参与'+label+'；可切换总榜或对应身份榜查看个人排名。</div>';
  if(!L.length)h+='<section class="card"><p class="empty">该榜单暂无用户，完成身份选择后将自动纳入对应榜单。</p></section>';
  L.forEach(function(x,i){var mine=x.u.id==me.id;h+='<div class="'+(mine?'rkme':'rk')+'"><div class="no '+(i<3?'medal':'')+'">'+(i+1)+'</div><div class="rav" style="background:'+COL[i%COL.length]+'">'+(safeImage(x.u.avatar)?'<img src="'+esc(__avatarSrc(x.u.avatar))+'" alt="">':esc(x.u.name.charAt(0)))+'</div><div class="rn"><b>'+esc(x.u.name)+(mine?'（我）':'')+devBadge(x.u)+'</b><span class="affiliation">'+esc(affiliation(x.u))+'</span></div><div class="sc">'+x.s+'<small>积分</small></div></div>'});
- return h+'<p class="mut" style="margin-top:16px">总榜包含全部用户；分类榜按用户当前选择的身份统计。未选择身份的用户暂只进入总榜。</p>';
+ return h+'<p class="mut" style="margin-top:16px">总榜包含全部用户；独立开发者榜与高校开发者榜按当前身份统计；校园大使榜仅统计管理员指定的校园大使。未选择身份的用户暂只进入总榜。</p>';
 }
 
 function vShell(){
@@ -1416,7 +1416,7 @@ async function resetCommunityPassword(uid){if(mode!='admin'||communityBusy)retur
 function communityText(t){return String(t||'').split('元宝搜索开发者中心').join('元宝搜索开发者社区').split(String.fromCharCode(24037,20316,21488)).join('社区').split('社会开发者').join('独立开发者')}
 function communityRules(t){var v=communityText(t);if(v.indexOf('社区账号与身份材料')<0)v+='\n\n社区账号与身份材料\n1. 支持自主注册与管理员开户，初始密码为手机号后6位，首次进入须修改密码。\n2. 身份选择后不可自行修改，管理员可以调整；校园大使仅管理员指定，归高校开发者榜及总榜。\n3. 用户须提交当前身份的真实证明材料，材料仅本人及管理员可查看，不公开展示。提交后即可使用，不代表已认证；请遮盖无关敏感信息，禁止冒用和造假。';return v}
 
-var APP_VER='2026-12-11-1013';
+var APP_VER='2026-12-11-1040';
 /* 兜底：iOS/部分浏览器选择同名文件、或 DOM 重建后 change 不触发，改用轮询监测 input.files */
 setInterval(function(){
  if(proofLoading)return;
