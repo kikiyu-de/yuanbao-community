@@ -152,9 +152,9 @@ input:focus,textarea:focus,select:focus{box-shadow:0 0 0 3px #008A5A14}.card,.ta
 .evidence-modal{max-width:720px}.proof-document{margin-top:16px;border:1px solid #E3E9EE;border-radius:10px;padding:14px}.proof-document>img{display:block;width:100%;max-height:420px;object-fit:contain;margin-top:10px}
 .task-validity{margin:10px 0 14px;background:#E8F8F0;border:1px solid #BDE3CF;border-radius:9px;padding:9px 11px;color:#006640;display:grid;gap:3px;font-size:12px}.task-validity span{font-weight:600}.task-validity b{font-size:13px;line-height:1.6;overflow-wrap:anywhere}
 .task{background:#FFFFFF;border:1px solid #E3E9EE;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px}
-.task-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.task-head h4{margin:0;font-size:15px;line-height:1.4;flex:1;min-width:0}
-.task-tags{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-shrink:0}
+.task-title{margin:0;font-size:15px;line-height:1.45;font-weight:700;color:#1F2A33;display:block}
+.task-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.task-foot{margin-top:auto;padding-top:6px}
 .task-tag{display:inline-flex;align-items:center;gap:3px;border:1px solid #D9C8B4;background:#F7F1E8;color:#8A6D3B;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:600;white-space:nowrap}
 .task-tag.cat{border-color:#CDD9E4;background:#F0F4F8;color:#4C6378}
 .task p.desc{margin:0;color:#435663;font-size:13px;line-height:1.6}
@@ -565,8 +565,8 @@ async function toggleTask(tid){
  var next=t.enabled?0:1;
  try{
   var r=await centerApi('admin_save_task',{tid:t.id,title:t.title,cat:t.cat,descr:t.desc,reward:t.reward||'',example:t.example||'',pts:t.pts,
-    start:t.start,deadline:t.deadline,quota:t.quota,fields:t.fields||[],review:t.review,multi:t.multi,
-    allowRevise:t.allowRevise,schools:t.schools||[],enabled:next});
+    start_at:t.start,deadline:t.deadline,quota:t.quota,fields:t.fields||[],review:t.review,multi:t.multi,
+    allow_revise:t.allowRevise,schools:t.schools||[],enabled:next});
   if(r&&r.error)throw new Error(r.error);
   t.enabled=next;await refresh();toast(next?'已启用':'已暂停');
  }catch(e){toast('操作失败：'+(e.message||e))}
@@ -614,8 +614,8 @@ async function pushAll(){
   for(var m=0;m<(db.tasks||[]).length;m++){
    var t2=db.tasks[m];
    if(!__snap.tasks[t2.id]||__dirty(t2))await centerApi('admin_save_task',{tid:t2.id,title:t2.title,cat:t2.cat,descr:t2.desc,reward:t2.reward||'',example:t2.example||'',
-     pts:t2.pts,start:t2.start,deadline:t2.deadline,quota:t2.quota,fields:t2.fields||[],review:t2.review,multi:t2.multi,
-     allowRevise:t2.allowRevise,schools:t2.schools||[],enabled:t2.enabled});
+     pts:t2.pts,start_at:t2.start,deadline:t2.deadline,quota:t2.quota,fields:t2.fields||[],review:t2.review,multi:t2.multi,
+     allow_revise:t2.allowRevise,schools:t2.schools||[],enabled:t2.enabled});
   }
   for(var tid in __snap.tasks){if(!byId(db.tasks,tid))await centerApi('admin_delete_task',{tid:tid})}
   if((db.rules||'')!==__snap.rules)await centerApi('meta_save',{rules:db.rules||'',seq:String(db.n||100)});
@@ -798,7 +798,7 @@ function vTaskCard(t){
  var cs=curSub(p);
  if(cs&&cs.st=='revise')info="<div class='warn'>需补充："+esc((lastRev(cs)||{}).reason||'')+'</div>';
  if(cs&&cs.st=='rejected')info='<div class="warn">未通过：'+esc((lastRev(cs)||{}).reason||'')+'</div>';
- return '<article class="task"><div class="task-head"><h4>'+esc(t.title)+'</h4><div class="task-tags">'+taskLine(t)+'<span class="task-tag cat">'+esc(t.cat||'其他')+'</span>'+chip(p?s:'open')+'</div></div><p class="desc">'+esc(t.desc)+'</p>'+(t.reward?'<div class="task-reward"><span>活动奖励</span><b>'+esc(t.reward)+'</b></div>':'')+info+'<div class="row" style="margin-top:auto"><span class="chip">+'+esc(String(t.pts))+' 积分</span>'+b+'</div></article>'}
+ return '<article class="task"><h4 class="task-title">'+esc(t.title)+'</h4><div class="task-meta">'+taskLine(t)+'<span class="task-tag cat">'+esc(t.cat||'其他')+'</span>'+chip(p?s:'open')+'</div><p class="desc">'+esc(t.desc).split('\n').join('<br>')+'</p>'+(t.reward?'<div class="task-reward"><span>活动奖励</span><b>'+esc(t.reward).split('\n').join('<br>')+'</b></div>':'')+info+'<div class="row task-foot"><span class="chip">+'+esc(String(t.pts))+' 积分</span>'+b+'</div></article>'}
 function vTasks(){
  if(det)return vTaskDetail(byId(db.tasks,det));
  var L={open:[],doing:[],done:[]},cnt=0;
@@ -1433,7 +1433,7 @@ async function resetCommunityPassword(uid){if(mode!='admin'||communityBusy)retur
 function communityText(t){return String(t||'').split('元宝搜索开发者中心').join('元宝搜索开发者社区').split(String.fromCharCode(24037,20316,21488)).join('社区').split('社会开发者').join('独立开发者')}
 function communityRules(t){var v=communityText(t);if(v.indexOf('社区账号与身份材料')<0)v+='\n\n社区账号与身份材料\n1. 支持自主注册与管理员开户，初始密码为手机号后6位，首次进入须修改密码。\n2. 身份选择后不可自行修改，管理员可以调整；校园大使仅管理员指定，归高校开发者榜及总榜。\n3. 用户须提交当前身份的真实证明材料，材料仅本人及管理员可查看，不公开展示。提交后即可使用，不代表已认证；请遮盖无关敏感信息，禁止冒用和造假。';return v}
 
-var APP_VER='2026-12-11-1420';
+var APP_VER='2026-12-11-1455';
 /* 兜底：iOS/部分浏览器选择同名文件、或 DOM 重建后 change 不触发，改用轮询监测 input.files */
 setInterval(function(){
  if(proofLoading)return;
