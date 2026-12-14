@@ -79,10 +79,25 @@ textarea{min-height:80px;resize:vertical}
 .cv-reward{background:#FBF3E7;border:1px solid #EBDAB9;border-radius:12px;padding:12px 14px;display:grid;gap:10px}
 .cv-reward .cv-lb{color:#A9761D}
 .cv-reward .cv-text{color:#7A5100}
-.cv-gallery{display:flex;gap:10px;overflow-x:auto;padding:2px 0 6px;-webkit-overflow-scrolling:touch}
-.cv-gallery figure{margin:0;flex:0 0 auto}
-.cv-gallery img{width:132px;height:132px;object-fit:cover;border-radius:10px;display:block;cursor:zoom-in;border:1px solid #E8D9BE;background:#fff}
-.cv-gallery figcaption{font-size:11px;color:#A08A6A;margin-top:4px;max-width:132px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cv-tiers{display:grid;gap:10px}
+.cv-tier{display:flex;align-items:center;gap:12px;background:#FBF3E7;border:1px solid #EBDAB9;border-radius:12px;padding:10px 12px}
+.cv-rank{flex-shrink:0;width:26px;height:26px;border-radius:50%;background:#B8862B;color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.cv-tier-main{flex:1;min-width:0;display:grid;gap:2px}
+.cv-tier-name{font-size:14px;font-weight:700;color:#7A5100;word-break:break-word}
+.cv-tier .cv-text{font-size:13px;color:#8A6631}
+.cv-tier-img{flex-shrink:0;width:76px;height:76px;object-fit:cover;border-radius:10px;border:1px solid #E8D9BE;background:#fff;cursor:zoom-in;display:block}
+
+/* 后台：奖励档位编辑 */
+.tier{border:1px solid #E3E9EE;border-radius:12px;padding:10px 12px;margin-bottom:10px;background:#FCFDFD}
+.tier-hd{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.tier-hd b{flex-shrink:0;width:20px;height:20px;border-radius:50%;background:#E8EEF2;color:#5A6E7C;font-size:12px;display:flex;align-items:center;justify-content:center}
+.tier-hd input.tier-name{flex:1;min-width:0;font-weight:600}
+.tier-hd button{font-size:12px;padding:3px 9px}
+.tier-body{display:flex;gap:10px;align-items:flex-start}
+.tier-pic{flex-shrink:0}
+.tier-pic .thumb{width:74px;height:74px;border-radius:10px}
+.tier-pic .thumb.add{font-size:12px;gap:2px}
+.tier-body input.tier-desc{flex:1;min-width:0}
 .cv-foot{display:flex;justify-content:flex-end;align-items:center;gap:10px;border-top:1px solid #EEF2F5;padding-top:14px;margin-top:2px}
 .rwd-upload{margin-top:8px}
 .work img{width:100%;height:150px;object-fit:cover;border-radius:12px}
@@ -444,17 +459,27 @@ function paintThumbs(){document.querySelectorAll('img[data-img]').forEach(functi
  if(u){im.src=u;return}
  fgetCloud(id).then(function(b){if(b)im.src=b})})}
 
-/* 后台：奖励配图上传区（最多6张，独立于用户提交字段） */
-var RWD_MAX=6;
-function renderRewardImages(){
- var box=document.getElementById('q_reward_imgs');if(!box||!editTask)return;
- var imgs=editTask.rewardImages||[];var h='';
- imgs.forEach(function(it,i){h+='<div class="thumb"><img data-img="'+esc(it.id)+'"><button class="rm" data-a="rmrwd" data-v="'+i+'">×</button></div>'});
- if(imgs.length<RWD_MAX)h+='<label class="thumb add">＋<span>添加配图</span><input class="rwd-file" type="file" accept="image/*" multiple></label>';
- box.innerHTML='<div class="thumbs">'+h+'</div>';
+/* 后台：活动奖励档位编辑（第一名/第二名/第三名… 每档一张配图） */
+var TIER_MAX=6;
+function tiers(d){
+ if(!d)return [];
+ if(!Array.isArray(d.rewardTiers))d.rewardTiers=[];
+ return d.rewardTiers;
+}
+function defaultTierName(i){return ['第一名','第二名','第三名','第四名','第五名','第六名'][i]||('第'+(i+1)+'名')}
+function renderRewardTiers(){
+ var box=document.getElementById('q_reward_tiers');if(!box||!editTask)return;
+ var ts=tiers(editTask),h='';
+ if(!ts.length)h+='<div class="mut" style="font-size:13px;padding:4px 0">还没有奖励档位。点下方按钮添加，或用「第一名/第二名/第三名」快速填充。</div>';
+ ts.forEach(function(t,i){
+  h+='<div class="tier"><div class="tier-hd"><b>'+(i+1)+'</b><input class="tier-name" data-i="'+i+'" value="'+esc(t.name||defaultTierName(i))+'" placeholder="如：第一名 / 参与奖"><button class="ghost" data-a="tierup" data-v="'+i+'" title="上移">↑</button><button class="ghost" data-a="tierdn" data-v="'+i+'" title="下移">↓</button><button class="ghost" data-a="tierdel" data-v="'+i+'">删</button></div>';
+  h+='<div class="tier-body"><div class="tier-pic">'+(t.img?'<div class="thumb"><img data-img="'+esc(t.img.id)+'"><button class="rm" data-a="tierimgdel" data-v="'+i+'">×</button></div>':'<label class="thumb add tier-add">＋<span>配图</span><input class="tier-file" data-i="'+i+'" type="file" accept="image/*"></label>')+'</div>';
+  h+='<input class="tier-desc" data-i="'+i+'" value="'+esc(t.desc||'')+'" placeholder="奖励内容，如：定制周边礼盒 + 官方证书"></div></div>';
+ });
+ box.innerHTML=h;
+ if(ts.length)box.innerHTML+='';
  paintThumbs();
 }
-
 /* ---------- 数据 ---------- */
 function seed(){
  var P=[['林小雨','清华大学'],['陈子墨','北京大学'],['王思远','复旦大学'],['李沐阳','浙江大学'],['张可心','南京大学'],['赵一鸣','武汉大学'],['周佳宁','中山大学'],['吴嘉豪','上海交通大学']];
@@ -559,7 +584,7 @@ async function fetchAll(){
    organization:u.organization||'',campus_ambassador:!!u.campus_ambassador,invite_code:u.invite_code||'',
    invited_by:u.invited_by||'',inviter_name:u.inviter_name||'',invited_count:u.invited_count||0,
    created:Number(u.created_at)||0}});
- o.tasks=(b.tasks||[]).map(function(t){return {id:t.id,title:t.title,cat:t.cat,desc:t.desc,reward:t.reward||'',rewardImages:t.rewardImages||[],example:t.example||'',pts:t.pts,
+ o.tasks=(b.tasks||[]).map(function(t){return {id:t.id,title:t.title,cat:t.cat,desc:t.desc,reward:t.reward||'',rewardTiers:t.rewardImages||[],example:t.example||'',pts:t.pts,
    start:Number(t.start)||0,deadline:Number(t.deadline)||0,quota:t.quota||0,fields:t.fields||[],review:t.review,
    multi:t.multi,allowRevise:t.allowRevise,schools:t.schools||[],enabled:t.enabled,created:Number(t.created)||0}});
  o.parts=(b.parts||[]).map(function(x){return {id:x.id,uid:x.uid,tid:x.tid,status:x.status,try:x.try,cur:x.cur||0,t:Number(x.t)||0}});
@@ -605,7 +630,7 @@ var __snap={parts:{},subs:{},tasks:{},users:{},rules:''};
 var __idmap={};
 var __taskCache={};
 
-function __taskSig(x){return JSON.stringify([x.title,x.cat,x.desc,x.reward,x.rewardImages,x.example,x.pts,x.start,x.deadline,x.quota,x.fields,x.review,x.multi,x.allowRevise,x.schools,x.enabled])}
+function __taskSig(x){return JSON.stringify([x.title,x.cat,x.desc,x.reward,x.rewardTiers,x.example,x.pts,x.start,x.deadline,x.quota,x.fields,x.review,x.multi,x.allowRevise,x.schools,x.enabled])}
 function __takeSnap(){
  var p={},sb={},t={},us={};
  (db.parts||[]).forEach(function(x){p[x.id]=x.status});
@@ -667,7 +692,7 @@ async function toggleTask(tid){
  var t=byId(db.tasks,tid);if(!t)return;
  var next=t.enabled?0:1;
  try{
-  var r=await centerApi('admin_save_task',{tid:t.id,title:t.title,cat:t.cat,descr:t.desc,reward:t.reward||'',reward_images:t.rewardImages||[],example:t.example||'',pts:t.pts,
+  var r=await centerApi('admin_save_task',{tid:t.id,title:t.title,cat:t.cat,descr:t.desc,reward:t.reward||'',reward_images:t.rewardTiers||[],example:t.example||'',pts:t.pts,
     start_at:t.start,deadline:t.deadline,quota:t.quota,fields:t.fields||[],review:t.review,multi:t.multi,
     allow_revise:t.allowRevise,schools:t.schools||[],enabled:next});
   if(r&&r.error)throw new Error(r.error);
@@ -716,7 +741,7 @@ async function pushAll(){
   /* 4) 任务新增 / 修改 */
   for(var m=0;m<(db.tasks||[]).length;m++){
    var t2=db.tasks[m];
-   if(!__snap.tasks[t2.id]||__dirty(t2))await centerApi('admin_save_task',{tid:t2.id,title:t2.title,cat:t2.cat,descr:t2.desc,reward:t2.reward||'',reward_images:t2.rewardImages||[],example:t2.example||'',
+   if(!__snap.tasks[t2.id]||__dirty(t2))await centerApi('admin_save_task',{tid:t2.id,title:t2.title,cat:t2.cat,descr:t2.desc,reward:t2.reward||'',reward_images:t2.rewardTiers||[],example:t2.example||'',
      pts:t2.pts,start_at:t2.start,deadline:t2.deadline,quota:t2.quota,fields:t2.fields||[],review:t2.review,multi:t2.multi,
      allow_revise:t2.allowRevise,schools:t2.schools||[],enabled:t2.enabled});
   }
@@ -1010,19 +1035,23 @@ function vRank(){
 
 function vClaimPreview(t){
  if(!t)return '';
- var imgs=t.rewardImages&&t.rewardImages.length?t.rewardImages:(typeof t.rewardImages=='string'?arr(t.rewardImages):[]);
+ var tlist=(t.rewardTiers||[]).filter(function(x){return x&&((x.name||'').trim()||(x.desc||'').trim()||x.img)});
  var timeText=t.start&&t.deadline?ff(t.start)+' — '+ff(t.deadline):t.deadline?'即日起至 '+ff(t.deadline):t.start?ff(t.start)+' 起 · 长期有效':'长期有效';
  var h='<div class="mask" id="claimMask"><div class="modal claim-view" role="dialog" aria-modal="true" aria-label="领取确认">';
  h+='<div class="cv-head"><h3 class="cv-title">'+esc(t.title)+'</h3><button class="cv-close" data-a="closeclaim" aria-label="关闭">✕</button></div>';
  h+='<div class="cv-meta"><span class="task-tag cat">'+esc(t.cat||'其他')+'</span><span class="task-tag">⏱ '+esc(timeText)+'</span><span class="chip">+'+esc(String(t.pts))+' 积分</span></div>';
  h+='<div class="cv-sec"><div class="cv-lb">任务详情</div><div class="cv-text">'+(t.desc?esc(t.desc):'<span class="mut">暂无详情</span>')+'</div></div>';
- if(t.reward||imgs.length){
-  h+='<div class="cv-reward"><div><div class="cv-lb">奖励说明</div>'+(t.reward?'<div class="cv-text">'+esc(t.reward)+'</div>':'<div class="cv-text mut">实物奖励以实际发放为准</div>')+'</div>';
-  if(imgs.length){
-   h+='<div class="cv-gallery">'+imgs.map(function(it){return '<figure><img data-img="'+esc(it.id)+'" data-a="preview" data-v="'+esc(it.id)+'" alt="'+esc(it.name||'奖励图片')+'"><figcaption>'+esc(it.name||'')+'</figcaption></figure>'}).join('')+'</div>';
-   h+='<div class="up-note">左右滑动查看全部配图，点击可放大</div>';
-  }
-  h+='</div>';
+ if(tlist.length){
+  h+='<div class="cv-sec"><div class="cv-lb">奖励说明</div><div class="cv-tiers">';
+  tlist.forEach(function(x,i){
+   h+='<div class="cv-tier"><div class="cv-rank">'+(i+1)+'</div><div class="cv-tier-main">';
+   h+='<div class="cv-tier-name">'+esc(x.name||('第'+(i+1)+'名'))+'</div>';
+   if(x.desc)h+='<div class="cv-text">'+esc(x.desc)+'</div>';
+   h+='</div>';
+   if(x.img&&x.img.id)h+='<img class="cv-tier-img" data-img="'+esc(x.img.id)+'" data-a="preview" data-v="'+esc(x.img.id)+'" alt="'+esc(x.name||'奖励图片')+'" title="点击放大">';
+   h+='</div>';
+  });
+  h+='</div><div class="up-note">点击图片可放大查看</div></div>';
  }
  h+='<div class="cv-foot"><button class="ghost big" data-a="closeclaim">再看看</button><button class="btn" data-a="claim" data-v="'+esc(t.id)+'">确认领取</button></div>';
  return h+'</div></div>';
@@ -1086,7 +1115,7 @@ function vReview(){
  return h}
 function vPub(){
  var d=editTask;
- if(!d){d={id:'',title:'',cat:'其他',desc:'',reward:'',rewardImages:[],example:'',pts:20,start:'',deadline:'',quota:0,review:1,multi:0,allowRevise:1,schools:[],enabled:1,
+ if(!d){d={id:'',title:'',cat:'其他',desc:'',reward:'',rewardTiers:[],example:'',pts:20,start:'',deadline:'',quota:0,review:1,multi:0,allowRevise:1,schools:[],enabled:1,
   fields:[{k:'text',label:'文字填写：任务说明',type:'text',req:1,example:''}]};editTask=d}
  var CATS=['产品体验','线下活动','拉新推广','内容创作','日常活跃','其他'];
  var schs=[];db.users.forEach(function(u){if(u.school&&!inArr(schs,u.school))schs.push(u.school)});
@@ -1094,7 +1123,7 @@ function vPub(){
  h+='<div class="fgrid"><div class="fg"><label class="t">任务名称 <span class="req">*</span></label><input id="q_title" value="'+esc(d.title)+'" placeholder="如：完成一次搜索体验并提交反馈"></div>';
  h+='<div class="fg"><label class="t">任务分类</label><select id="q_cat">'+CATS.map(function(c){return '<option'+(d.cat==c?' selected':'')+'>'+c+'</option>'}).join('')+'</select></div>';
  h+='<div class="fg full"><label class="t">任务介绍</label><textarea id="q_desc" placeholder="任务背景、完成标准、注意事项">'+esc(d.desc)+'</textarea></div>';
- h+='<div class="fg full"><label class="t">活动奖励</label><textarea id="q_reward" placeholder="除积分外的额外奖励，如：实物礼品、周边、证书等（选填，用户端将以色块展示）">'+esc(d.reward||'')+'</textarea><div class="rwd-upload" id="q_reward_imgs"></div><div class="up-note">奖励配图（选填，最多 6 张，单张不超过 8MB，自动压缩）。会在「确认领取」弹窗里横向展示，让用户先看清奖励再领取。</div></div>';
+ h+='<div class="fg full"><label class="t">活动奖励<small>按名次/档位填写，每档可配一张图</small></label><div id="q_reward_tiers"></div><div class="row" style="justify-content:flex-start;margin-top:8px"><button class="ghost big" data-a="tieradd">＋ 添加奖励档位</button><button class="ghost big" data-a="tierfill">用「第一名/第二名/第三名」快速填充</button></div><div class="up-note">选填。这些内容会显示在用户点击「领取任务」后弹出的预览弹窗里，配图单张不超过 8MB（自动压缩）。</div></div>';
  h+='<div class="fg"><label class="t">开始时间</label><input type="datetime-local" id="q_start" value="'+(d.start?fdtv(d.start):'')+'"><span class="mut">留空为立即开始</span></div>';
  h+='<div class="fg"><label class="t">截止时间</label><input type="datetime-local" id="q_deadline" value="'+(d.deadline?fdtv(d.deadline):'')+'"><span class="mut">留空为长期有效，超时用户无法提交</span></div>';
  h+='<div class="fg"><label class="t">积分奖励 <span class="req">*</span></label><input type="number" id="q_pts" min="1" value="'+(d.pts||20)+'"></div>';
@@ -1173,7 +1202,7 @@ function render(keep){var a=document.getElementById('app'),y=window.scrollY;
  document.querySelectorAll('.lb').forEach(function(x){x.remove()});
  if(lb){var d=document.createElement('div');d.className='lb';d.setAttribute('data-a','closelb');d.innerHTML='<img id="lbimg">';document.body.appendChild(d);getURL(lb).then(function(u){var im=document.getElementById('lbimg');if(im)im.src=u})}
  if(mode=='admin'&&atk=='pub'&&editTask&&editTask.quota>0){var q=document.getElementById('q_quota');if(q)q.disabled=false}
- if(mode=='admin'&&atk=='pub'&&editTask&&document.getElementById('q_reward_imgs')){try{renderRewardImages()}catch(e){}}}
+ if(mode=='admin'&&atk=='pub'&&editTask&&document.getElementById('q_reward_tiers')){try{renderRewardTiers()}catch(e){}}}
 
 async function doLogin(){
  if(loginBusy)return;
@@ -1199,7 +1228,11 @@ function syncPub(){
  if(!editTask)return;var d=editTask;
  var g=function(id){return document.getElementById(id)};
  if(g('q_title'))d.title=val('q_title');if(g('q_cat'))d.cat=val('q_cat');if(g('q_desc'))d.desc=val('q_desc');
- if(g('q_reward'))d.reward=val('q_reward');if(g('q_example'))d.example=val('q_example');
+ if(g('q_example'))d.example=val('q_example');
+ if(d.rewardTiers){
+  document.querySelectorAll('.tier-name').forEach(function(e){var i=+e.getAttribute('data-i');if(d.rewardTiers[i])d.rewardTiers[i].name=e.value});
+  document.querySelectorAll('.tier-desc').forEach(function(e){var i=+e.getAttribute('data-i');if(d.rewardTiers[i])d.rewardTiers[i].desc=e.value});
+ }
  if(g('q_start'))d.start=val('q_start')?new Date(val('q_start').replace(' ','T')).getTime():0;
  if(g('q_deadline'))d.deadline=val('q_deadline')?new Date(val('q_deadline').replace(' ','T')).getTime():0;
  if(g('q_pts'))d.pts=iii('q_pts');if(g('q_limit'))d.quota=checked('q_limit')?(iii('q_quota')||0):0;
@@ -1300,7 +1333,12 @@ function act(a,v){var t,r,u,o,s,n,keep=true;
  else if(a=='submitpage')goSubmit(v);
  else if(a=='openrec'){det=v;page='record'}
  else if(a=='dosubmit')doSubmit();
- else if(a=='rmrwd'){if(editTask&&editTask.rewardImages){editTask.rewardImages.splice(+v,1);renderRewardImages()}return}
+ else if(a=='tieradd'){if(editTask){tiers(editTask).push({name:defaultTierName(tiers(editTask).length),desc:'',img:null});renderRewardTiers()}return}
+ else if(a=='tierfill'){if(editTask){editTask.rewardTiers=[{name:'第一名',desc:'',img:null},{name:'第二名',desc:'',img:null},{name:'第三名',desc:'',img:null}];renderRewardTiers()}return}
+ else if(a=='tierdel'){if(editTask){tiers(editTask).splice(+v,1);renderRewardTiers()}return}
+ else if(a=='tierup'){if(editTask){var tu=+v,ta=tiers(editTask);if(tu>0){var tmp=ta[tu-1];ta[tu-1]=ta[tu];ta[tu]=tmp}renderRewardTiers()}return}
+ else if(a=='tierdn'){if(editTask){var td=+v,tb=tiers(editTask);if(td<tb.length-1){var tm2=tb[td+1];tb[td+1]=tb[td];tb[td]=tm2}renderRewardTiers()}return}
+ else if(a=='tierimgdel'){if(editTask){var tt=tiers(editTask)[+v];if(tt){tt.img=null;renderRewardTiers()}}return}
  else if(a=='rmimg'){var rfi=+((window.__aEl&&window.__aEl.getAttribute('data-f'))||0);var rst=upSt(rfi);if(rst)rst.images.splice(+v,1);renderFiles()}
  else if(a=='rmfile'){var rff=+((window.__aEl&&window.__aEl.getAttribute('data-f'))||0);var rsf=upSt(rff);if(rsf)rsf.files.splice(+v,1);renderFiles()}
  else if(a=='fadd'){syncPub();if(editTask.fields.length>=8){toast('最多 8 项');return}editTask.fields.push({k:editTask.fields.length+1,type:'text',label:'新的提交项',req:1,example:''});render(true)}
@@ -1393,8 +1431,8 @@ function saveTask(){
  if(!d.pts||d.pts<=0){toast('请填写大于 0 的积分');return}
  if(d.start&&d.deadline&&d.deadline<=d.start){toast('截止时间需晚于开始时间');return}
  if(d.quota<0)d.quota=0;
- if(d.id){var t=byId(db.tasks,d.id);if(t){['title','cat','desc','reward','rewardImages','example','pts','start','deadline','quota','fields','review','multi','allowRevise','schools','enabled'].forEach(function(k){t[k]=d[k]})}}
- else{db.tasks.push({id:nid('t'),title:d.title,cat:d.cat,desc:d.desc,reward:d.reward||'',rewardImages:d.rewardImages||[],example:d.example||'',pts:d.pts,start:d.start,deadline:d.deadline,quota:d.quota,fields:d.fields,review:d.review,multi:d.multi,allowRevise:d.allowRevise,schools:d.schools,enabled:1,created:now()})}
+ if(d.id){var t=byId(db.tasks,d.id);if(t){['title','cat','desc','reward','rewardTiers','example','pts','start','deadline','quota','fields','review','multi','allowRevise','schools','enabled'].forEach(function(k){t[k]=d[k]})}}
+ else{db.tasks.push({id:nid('t'),title:d.title,cat:d.cat,desc:d.desc,reward:d.reward||'',rewardTiers:d.rewardTiers||[],example:d.example||'',pts:d.pts,start:d.start,deadline:d.deadline,quota:d.quota,fields:d.fields,review:d.review,multi:d.multi,allowRevise:d.allowRevise,schools:d.schools,enabled:1,created:now()})}
  save();editTask=null;atk='list';toast('任务已保存')}
 document.addEventListener('click',function(e){var t=e.target.closest('[data-a]');if(t){window.__aEl=t;act(t.getAttribute('data-a'),t.getAttribute('data-v'))}});
 document.addEventListener('change',function(e){var t=e.target;
@@ -1419,20 +1457,18 @@ document.addEventListener('change',async function(e){var t=e.target,f=t.files&&t
  try{
    if(t.id=='reg_proof_files'||t.id=='proof_proof_files'){await uploadCommunityFiles(t);return}
    if(t.id=='reg_avatar_file'||t.id=='profile_avatar_file'){console.log('[头像] change 事件触发');await updateCommunityAvatar(t);return}
-   if(t.classList&&t.classList.contains('rwd-file')){
+   if(t.classList&&t.classList.contains('tier-file')){
     if(!editTask)return;
-    var rl=editTask.rewardImages||[];editTask.rewardImages=rl;
-    var rpicks=Array.from(t.files||[]).slice(0,Math.max(0,RWD_MAX-rl.length));
-    if((t.files||[]).length>rpicks.length)toast('最多 '+RWD_MAX+' 张配图，多余的未添加');
-    for(var ri=0;ri<rpicks.length;ri++){
-     var rf=rpicks[ri];
-     if(rf.size>8*1024*1024){toast(rf.name+' 超过 8MB，未上传');continue}
-     var rit={id:'f'+nid('f'),name:rf.name,size:rf.size};
-     try{await saveUploadItem(rit,rf);rl.push(rit)}
-     catch(e){toast((rf.name||'配图')+' 上传失败：'+(e.message||e))}
-    }
+    var ti=+t.getAttribute('data-i'),tlist=tiers(editTask),tier=tlist[ti];
+    if(!tier)return;
+    var tf=(t.files||[])[0];
+    if(!tf){try{t.value=''}catch(_){}return}
+    if(tf.size>8*1024*1024){toast(tf.name+' 超过 8MB，未上传');try{t.value=''}catch(_){}return}
+    var timg={id:'f'+nid('f'),name:tf.name,size:tf.size};
+    try{await saveUploadItem(timg,tf);tier.img=timg;toast('配图已添加')}
+    catch(e){toast((tf.name||'配图')+' 上传失败：'+(e.message||e))}
     try{t.value=''}catch(_){}
-    editTask.rewardImages=rl;renderRewardImages();return}
+    renderRewardTiers();return}
 if(t.classList&&t.classList.contains('upf')){
    var uf=+t.getAttribute('data-f'),uk=t.getAttribute('data-kind'),ust=upSt(uf);
    if(!ust){toast('上传区未初始化，请刷新后重试');return}
