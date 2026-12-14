@@ -310,7 +310,9 @@ var SI='doing',ST='submitted';
 var PS={open:'待领取',doing:'待提交',expired:'已过期'};
 var SS={submitted:'审核中',approved:'已通过',rejected:'未通过',revise:'待修改'};
 function pst(p){if(!p)return 'open';if(p.status=='done')return 'approved';if(p.status=='rejected')return 'rejected';if(p.status=='revise')return 'revise';
- var t=byId(db.tasks,p.tid);if(t&&t.deadline&&now()>t.deadline)return 'expired';return p.status=='doing'?'doing':'submitted'}
+ var t=byId(db.tasks,p.tid);if(t&&t.deadline&&now()>t.deadline)return 'expired';
+ if(p.status=='doing'&&t&&t.start&&now()<t.start)return 'notstarted';
+ return p.status=='doing'?'doing':'submitted'}
 function myP(uid,tid){return db.parts.find(function(p){return p.uid==uid&&p.tid==tid})}
 function partOf(s){return s?db.parts.find(function(p){return p.id==s.pid}):null}
 function taskSubs(tid){return db.subs.filter(function(s){return s.tid==tid})}
@@ -833,8 +835,8 @@ function fromSheets(S){if(!S['用户'])throw new Error('缺少「用户」工作
  nd.rules=((S['规则']||[])[1]||[])[0]||'';
  return nd}
 /* ---------- 通用 ---------- */
-var PS_LABEL={open:'待领取',doing:'待提交',expired:'已过期'};
-function scls(s){return {doing:'st-t',submitted:'st-r',revise:'st-w',approved:'st-ok',rejected:'st-no',expired:'st-x'}[s]||'st-t'}
+var PS_LABEL={open:'待领取',doing:'待提交',expired:'已过期',notstarted:'未开始'};
+function scls(s){return {doing:'st-t',submitted:'st-r',revise:'st-w',approved:'st-ok',rejected:'st-no',expired:'st-x',notstarted:'st-x'}[s]||'st-t'}
 function slabel(s){return SS[s]||PS_LABEL[s]||s}
 function chip(s){return '<span class="st '+scls(s)+'">'+slabel(s)+'</span>'}
 function taskLine(t){
@@ -861,6 +863,7 @@ function vTaskCard(t){
   else b='<button class="btn" data-a="claim" data-v="'+t.id+'">领取任务</button>'}
  else{if(s=='approved')b='<button class="btn btn-s" data-a="submitpage" data-v="'+t.id+'"'+(t.multi?'':' style="display:none"')+'>再次提交</button><span class="ok">✔ 已完成</span>';
   else if(s=='expired')b='<button class="btn-off">已截止</button>';
+  else if(s=='notstarted')b='<button class="btn-off">任务未开始</button>';
   else if(s=='submitted')b='<a class="ghost big" data-a="openrec" data-v="'+p.id+'">查看进度</a>';
   else if(s=='revise')b='<button class="btn btn-warm" data-a="submitpage" data-v="'+t.id+'">补充后重新提交</button>';
   else if(s=='rejected')b=t.allowRevise?'<button class="btn btn-warm" data-a="submitpage" data-v="'+t.id+'">重新提交</button>':'<button class="btn-off">未通过</button>';
@@ -902,6 +905,7 @@ function vTaskDetail(t){
  else if(s=='approved')h+='<span class="ok">✔ 任务已完成，积分已发放</span>';
  else if(s=='submitted')h+='<a class="ghost big" data-a="openrec" data-v="'+p.id+'">查看审核进度</a>';
  else if(s=='expired')h+='<button class="btn-off">已截止，无法提交</button>';
+ else if(s=='notstarted')h+='<button class="btn-off">任务未开始，暂不可提交</button>';
  else h+='<button class="btn" data-a="submitpage" data-v="'+t.id+'">'+(s=='revise'||s=='rejected'?'修改后重新提交':'提交任务')+'</button>';
  h+='</div></section>';
  if(subs.length){h+='<section class="card"><h3>我的提交记录<small>共 '+subs.length+' 次</small></h3>'+subs.map(function(x,i){return '<div class="vcard"><div class="row"><b>第 '+(x.try||i+1)+' 次提交</b><span>'+chip(x.st)+' '+ff(x.t)+'</span></div>'+renderSubData(t,x,me)+'</div>'}).join('')+'</section>'}
@@ -1286,12 +1290,14 @@ function act(a,v){var t,r,u,o,s,n,keep=true;
  render(keep)}
 function goSubmit(tid){var t=byId(db.tasks,tid);if(!t)return;var p=myP(me.id,tid);
  if(!p){toast('请先领取任务');return}
+ if(t.start&&now()<t.start){toast('任务未开始，暂不可提交');return}
  if(isExpired(t)){toast('任务已截止，无法提交');return}
  if(pst(p)=='submitted'){toast('已提交，等待审核');return}
  if(pst(p)=='approved'&&!t.multi){toast('该任务已完成');return}
  upload={tid:tid,state:{images:[],files:[],max:9,maxFile:9,byF:{},field:0}};page='submit';render()}
 async function doSubmit(){
  var t=byId(db.tasks,upload&&upload.tid);if(!t){toast('任务不存在');return}
+ if(t.start&&now()<t.start){toast('任务未开始，暂不可提交');return}
  var p=myP(me.id,t.id)||{id:nid('p'),uid:me.id,tid:t.id,status:'doing',try:0,cur:0,t:now()};
  var d={},imgs=[],fils=[],miss='';
  for(let i=0;i<t.fields.length;i++){
@@ -1521,7 +1527,7 @@ async function resetCommunityPassword(uid){if(mode!='admin'||communityBusy)retur
 function communityText(t){return String(t||'').split('元宝搜索开发者中心').join('元宝搜索开发者社区').split(String.fromCharCode(24037,20316,21488)).join('社区').split('社会开发者').join('独立开发者')}
 function communityRules(t){var v=communityText(t);if(v.indexOf('社区账号与身份材料')<0)v+='\n\n社区账号与身份材料\n1. 支持自主注册与管理员开户，初始密码为手机号后6位，首次进入须修改密码。\n2. 身份选择后不可自行修改，管理员可以调整；校园大使仅管理员指定，归高校开发者榜及总榜。\n3. 用户须提交当前身份的真实证明材料，材料仅本人及管理员可查看，不公开展示。提交后即可使用，不代表已认证；请遮盖无关敏感信息，禁止冒用和造假。';return v}
 
-var APP_VER='2026-12-14-1410';
+var APP_VER='2026-12-14-1540';
 /* 兜底：iOS/部分浏览器选择同名文件、或 DOM 重建后 change 不触发，改用轮询监测 input.files */
 setInterval(function(){
  if(proofLoading)return;
