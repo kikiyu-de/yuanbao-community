@@ -1280,7 +1280,7 @@ async function doLogin(){
 
 function snapNow(){captureUsers();_cache.snap=JSON.stringify({u:db.users,tk:db.tasks,p:db.parts,s:db.subs,r:db.reviews,c:db.recs,w:db.works,rules:db.rules,admin:db.admin,n:db.n});__takeSnap()}
 async function refresh(){
- if(upload||identityBusy||adminIdentity||adminIdentityBusy||adminEvidence||communityBusy||proofLoading||['identity','evidence','password','register'].indexOf(mode)>=0||SYNCING)return;
+ if(upload||identityBusy||adminIdentity||adminIdentityBusy||adminEvidence||communityBusy||proofLoading||['identity','evidence','password','register','login'].indexOf(mode)>=0||SYNCING)return;
  try{db=await fetchAll()}catch(e){return}
  if(me){me=byId(db.users,me.id)||null;if(!me)mode='login';else if(mode=='user')mode=userRoute();}
  __taskCache={};snapNow();render(true)}
@@ -1578,7 +1578,13 @@ function syncFromStore(){
 try{
  document.addEventListener('visibilitychange',function(){if(document.visibilityState=='visible')syncFromStore()});
  window.addEventListener('focus',function(){syncFromStore()});
- setInterval(function(){if(document.visibilityState=='visible'&&!(mode=='admin'&&atk=='pub'&&document.getElementById('q_title')))refresh()},60000);
+ setInterval(function(){
+  if(document.visibilityState!='visible')return;
+  if(mode=='admin'&&atk=='pub'&&document.getElementById('q_title'))return;
+  var ae=document.activeElement;
+  if(ae&&(ae.tagName=='INPUT'||ae.tagName=='TEXTAREA'||ae.tagName=='SELECT'||ae.isContentEditable))return;
+  refresh();
+ },60000);
 }catch(e){}
 
 /* 社区账号、头像与身份材料：不将证明文件放入公开附件表。 */
@@ -1755,7 +1761,7 @@ async function resetCommunityPassword(uid){if(mode!='admin'||communityBusy)retur
 function communityText(t){return String(t||'').split('元宝搜索开发者中心').join('元宝搜索开发者社区').split(String.fromCharCode(24037,20316,21488)).join('社区').split('社会开发者').join('独立开发者')}
 function communityRules(t){var v=communityText(t);if(v.indexOf('社区账号与身份材料')<0)v+='\n\n社区账号与身份材料\n1. 支持自主注册与管理员开户，初始密码为手机号后6位，首次进入须修改密码。\n2. 身份选择后不可自行修改，管理员可以调整；校园大使仅管理员指定，归高校开发者榜及总榜。\n3. 用户须提交当前身份的真实证明材料，材料仅本人及管理员可查看，不公开展示。提交后即可使用，不代表已认证；请遮盖无关敏感信息，禁止冒用和造假。';return v}
 
-var APP_VER='2026-12-17-0945';
+var APP_VER='2026-12-17-1410';
 /* 兜底：iOS/部分浏览器选择同名文件、或 DOM 重建后 change 不触发，改用轮询监测 input.files */
 setInterval(function(){
  if(proofLoading)return;
