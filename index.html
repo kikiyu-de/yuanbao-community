@@ -209,6 +209,7 @@ input:focus,textarea:focus,select:focus{box-shadow:0 0 0 3px #008A5A14}.card,.ta
 .proof-box{border:1px solid #DDE7E2;border-radius:12px;padding:14px;display:grid;gap:10px}.proof-box select{width:100%}.proof-file{margin-top:4px}.proof-item{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #E3E9EE;font-size:13px}.proof-item img{width:48px;height:48px;object-fit:cover;border-radius:6px}.proof-item>span{flex:1;min-width:0;overflow-wrap:anywhere}.proof-item small{display:block;color:#60717D}.pdf-icon{max-width:48px;color:#00744C;font-weight:700}.proof-item button{flex-shrink:0}
 .privacy-note{border-radius:10px;padding:12px;background:#F0F8F4;color:#435663;font-size:12px;line-height:1.8}.consent{display:flex;align-items:flex-start;gap:8px;line-height:1.6}.consent input{width:16px;min-width:16px;margin-top:3px}.req{color:#AF3941}
 .evidence-modal{max-width:720px}.proof-document{margin-top:16px;border:1px solid #E3E9EE;border-radius:10px;padding:14px}.proof-document>img{display:block;width:100%;max-height:420px;object-fit:contain;margin-top:10px}
+.claimants-modal{max-width:780px}
 .task-validity{margin:10px 0 14px;background:#E8F8F0;border:1px solid #BDE3CF;border-radius:9px;padding:9px 11px;color:#006640;display:grid;gap:3px;font-size:12px}.task-validity span{font-weight:600}.task-validity b{font-size:13px;line-height:1.6;overflow-wrap:anywhere}
 .task{background:#FFFFFF;border:1px solid #E3E9EE;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px}
 .task-title{margin:0;font-size:15px;line-height:1.45;font-weight:700;color:#1F2A33;display:block}
@@ -1203,7 +1204,7 @@ function vTaskList(){
  h+='<div class="tw"><table><tr><th>任务</th><th>分类</th><th>积分</th><th>时间</th><th>参与</th><th>待审核</th><th>已通过</th><th>状态</th><th>操作</th></tr>';
  if(!db.tasks.length)h+='<tr><td colspan="9"><p class="empty">还没有发布任务</p></td></tr>';
  sortedTasks().forEach(function(t){var ps=db.parts.filter(function(p){return p.tid==t.id}),appr=ps.filter(function(p){return pst(p)=='approved'}).length,pend=taskSubs(t.id).filter(function(s){return s.st=='submitted'}).length;
-  h+='<tr><td><b>'+esc(t.title)+'</b><br><span class="mut">'+esc((t.fields||[]).map(function(f){return f.label}).join(' / ')||'无需提交材料')+'</span></td><td>'+esc(t.cat||'')+'</td><td>'+t.pts+'</td><td class="mut">'+(t.deadline?'至 '+ff(t.deadline):'长期')+'</td><td>'+ps.length+(t.quota?' / '+t.quota:'')+'</td><td>'+(pend?'<b style="color:#008A5A">'+pend+'</b>':'0')+'</td><td>'+appr+'</td><td>'+chip(t.enabled?'doing':'expired').replace('待提交','启用').replace('已过期','暂停')+'</td><td><button class="ghost" data-a="edittask" data-v="'+t.id+'">编辑</button><button class="ghost" data-a="tog" data-v="'+t.id+'">'+(t.enabled?'暂停':'启用')+'</button><button class="ghost" data-a="delt" data-v="'+t.id+'">删除</button></td></tr>'});
+  h+='<tr><td><b>'+esc(t.title)+'</b><br><span class="mut">'+esc((t.fields||[]).map(function(f){return f.label}).join(' / ')||'无需提交材料')+'</span></td><td>'+esc(t.cat||'')+'</td><td>'+t.pts+'</td><td class="mut">'+(t.deadline?'至 '+ff(t.deadline):'长期')+'</td><td>'+ps.length+(t.quota?' / '+t.quota:'')+'</td><td>'+(pend?'<b style="color:#008A5A">'+pend+'</b>':'0')+'</td><td>'+appr+'</td><td>'+chip(t.enabled?'doing':'expired').replace('待提交','启用').replace('已过期','暂停')+'</td><td><button class="ghost" data-a="claimants" data-v="'+t.id+'">领取情况（'+ps.length+'）</button><button class="ghost" data-a="edittask" data-v="'+t.id+'">编辑</button><button class="ghost" data-a="tog" data-v="'+t.id+'">'+(t.enabled?'暂停':'启用')+'</button><button class="ghost" data-a="delt" data-v="'+t.id+'">删除</button></td></tr>'});
  return h+'</table></div></section>'}
 function vATask(){
  var pend=db.subs.filter(function(s){return s.st=='submitted'}).length;
@@ -1256,7 +1257,7 @@ function vAdmin(){
  var T=[['acct','账户管理','👥',0],['task','任务管理','📋',pend],['rule','规则编辑','📝',0],['data','数据管理','💾',0]];
  var h='<header><div class="brand"><span class="bd">'+logo()+'</span>后台管理</div><nav>'+T.map(function(t){return '<a class="'+(admPage==t[0]?'on':'')+'" data-a="ap" data-v="'+t[0]+'">'+icon(t[0])+' '+t[1]+(t[3]?' <i class="badge">'+t[3]+'</i>':'')+'</a>'}).join('')+'</nav><div class="me">管理员<a class="out" data-a="logout">退出后台</a></div></header><main class="wide">';
  h+=admPage=='acct'?vAcct():admPage=='task'?vATask():admPage=='rule'?vRule():vData();
- return h+'</main>'+vAdminIdentity()+vAdminEvidence()+vAdminProfile()}
+ return h+'</main>'+vAdminIdentity()+vAdminEvidence()+vAdminProfile()+vTaskClaimants()}
 /* ---------- 渲染 ---------- */
 function render(keep){var a=document.getElementById('app'),y=window.scrollY;
  a.innerHTML=mode=='login'?vLogin():mode=='register'?vRegister():mode=='password'?vPassword():mode=='alogin'?vALogin():mode=='admin'?vAdmin():mode=='identity'||mode=='evidence'?vCommunityIdentity():vShell();
@@ -1342,6 +1343,8 @@ function act(a,v){var t,r,u,o,s,n,keep=true;
  if(adminEvidence)return;
  if(a=='viewprofile'){var pu=byId(db.users,v);if(!pu)return;adminProfile={uid:v,user:pu};render(true);return}
  if(a=='closeprofile'){adminProfile=null;render(true);return}
+ if(a=='claimants'){var ct=byId(db.tasks,v);if(!ct)return;taskClaimants={tid:v};render(true);return}
+ if(a=='closeclaimants'){taskClaimants=null;render(true);return}
  if(a=='adminevidence'){openAdminEvidence(v);return}
  if(a=='goregister'){registration={avatar:'',documents:[]};mode='register';render();return}
  if(a=='registersubmit'){registerCommunity();return}
@@ -1714,6 +1717,7 @@ function fallbackCopy(code){try{var t=document.createElement('textarea');t.value
 async function openMyProof(){if(communityBusy||proofLoading)return;proofLoading=true;try{var r=await centerApi('evidence_get');proofDraft={documents:r.developer_type==devType(me)?r.documents||[]:[]};mode='evidence';render()}catch(e){toast(e.message)}finally{proofLoading=false}}
 var adminEvidence=null;
 var adminProfile=null;
+var taskClaimants=null;
 async function openAdminEvidence(uid){if(mode!='admin'||proofLoading)return;proofLoading=true;try{var r=await centerApi('evidence_get',{uid:uid});adminEvidence={uid:uid,user:byId(db.users,uid),data:r};render(true)}catch(e){toast('材料读取失败：'+e.message)}finally{proofLoading=false}}
 function vAdminEvidence(){if(!adminEvidence||mode!='admin')return '';var a=adminEvidence,r=a.data,u=a.user||{},docs=r.documents||[];return '<div class="mask"><div class="modal evidence-modal" role="dialog" aria-modal="true"><div class="row"><h3>身份核对材料 · '+esc(u.name||'用户')+'</h3><button class="ghost" data-a="closeadminevidence">关闭</button></div><p>'+devBadge(u)+' '+esc(affiliation(u))+'</p><div class="privacy-note">仅用于身份核对，请勿向无关人员转发。'+(r.developer_type&&r.developer_type!=devType(u)?'材料对应旧身份，请提示用户补充当前身份材料。':'')+'</div>'+(!docs.length?'<p class="empty">该用户尚未上传材料</p>':docs.map(function(d,i){return '<section class="proof-document"><div class="row"><b>'+proofLabel(d.kind)+'</b><button class="ghost" data-a="downloadproof" data-v="'+i+'">下载材料</button></div><p class="sub">'+esc(d.name)+'</p>'+(safeImage(d.data)?'<img src="'+esc(d.data)+'" alt="身份核对材料">':'<p class="sub">PDF材料请下载后查看。</p>')+'</section>'}).join(''))+'</div></div>'}
 /* 后台：查看用户注册资料 */
@@ -1741,6 +1745,25 @@ function vAdminProfile(){
  h+='<div class="pf-head">'+avatarHTML(u,'avatar-view pf-avatar')+'<div><b class="pf-name">'+esc(u.name||'—')+'</b><div class="pf-sub">'+devBadge(u)+'</div></div></div>';
  h+='<div class="pf-list">'+rows.map(function(r){return '<div class="pf-row"><span class="pf-k">'+r[0]+'</span><span class="pf-v">'+r[1]+'</span></div>'}).join('')+'</div>';
  h+='<p class="mut" style="margin:10px 0 0;font-size:12px">头像、姓名、手机号、身份与学校/组织均为用户注册时填写，管理员不可直接修改。</p>';
+ return h+'</div></div>';
+}
+/* 后台：查看某个任务的领取情况（哪些人领了、当前状态） */
+function vTaskClaimants(){
+ if(!taskClaimants||mode!='admin')return '';
+ var t=byId(db.tasks,taskClaimants.tid);
+ if(!t)return '';
+ var ps=db.parts.filter(function(p){return p.tid==t.id}).slice().sort(function(a,b){return (b.t||0)-(a.t||0)});
+ var h='<div class="mask"><div class="modal claimants-modal" role="dialog" aria-modal="true"><div class="row"><h3>领取情况 · '+esc(t.title)+'<small>共 '+ps.length+' 人领取'+(t.quota?'，名额 '+t.quota:'')+'</small></h3><button class="ghost" data-a="closeclaimants">关闭</button></div>';
+ if(!ps.length){h+='<p class="empty">还没有人领取这个任务</p>'}
+ else{
+  h+='<div class="tw"><table><tr><th>用户</th><th>学校 / 组织</th><th>状态</th><th>领取时间</th><th>最近提交</th></tr>';
+  h+=ps.map(function(p){
+   var u=byId(db.users,p.uid);
+   var subs=taskSubs(t.id).filter(function(s){return s.pid==p.id}).slice().sort(function(a,b){return (b.t||0)-(a.t||0)});
+   var last=subs[0];
+   return '<tr><td>'+esc(u?u.name:'（已删除）')+(u?devBadge(u):'')+'</td><td>'+esc(u?affiliation(u):'—')+'</td><td>'+chip(pst(p))+'</td><td class="mut">'+ff(p.t)+'</td><td class="mut">'+(last?ff(last.t)+'（第 '+(last.try||1)+' 次）':'尚未提交')+'</td></tr>';
+  }).join('')+'</table></div>';
+ }
  return h+'</div></div>';
 }
 function downloadAdminProof(i){if(mode!='admin'||!adminEvidence)return;var d=(adminEvidence.data.documents||[])[+i];if(!d)return;var p=d.data.split(','),raw=atob(p[1]),bytes=new Uint8Array(raw.length);for(var n=0;n<raw.length;n++)bytes[n]=raw.charCodeAt(n);dl(new Blob([bytes],{type:p[0].slice(5).split(';')[0]}),d.name)}
