@@ -1334,6 +1334,7 @@ function applyApprove(list){
 
 /* ---------- 交互 ---------- */
 function act(a,v){var t,r,u,o,s,n,keep=true;
+ if(a=='fchg')return;
  if(a=='saveadminidentity'){saveAdminIdentity();return}
  if(a=='closeadminidentity'){closeAdminIdentity();return}
  if(adminIdentity)return;
