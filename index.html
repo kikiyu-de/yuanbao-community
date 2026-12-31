@@ -357,6 +357,7 @@ function cleanPhone(s){s=String(s==null?'':s).replace(/[\s\-]/g,'').replace(/^\+
 function sizeF(n){return n>1048576?(n/1048576).toFixed(1)+'MB':n>1024?Math.round(n/1024)+'KB':n+'B'}
 function ext(n){var m=String(n).match(/\.([A-Za-z0-9]+)$/);return m?m[1].toUpperCase():'文件'}
 function byName(a){return a.slice().sort(function(x,y){return String(x.name).localeCompare(String(y.name),'zh')})}
+function byNew(a){return a.slice().sort(function(x,y){return (y.created||0)-(x.created||0)})}
 
 /* 状态：参与参与状态与审核状态 */
 var SI='doing',ST='submitted';
@@ -1216,7 +1217,7 @@ function vAcct(){
  var h='<div class="cols"><section class="card"><h3>问卷导入开户</h3><p class="mut" style="margin-bottom:10px">支持问卷 Excel（.xlsx）或 CSV，也可粘贴每行：姓名,学校,电话。学校可留空；表头含“姓名”“学校”“电话/手机”时自动识别，初始密码为手机号后 6 位。新用户首次登录自行选择开发者身份。</p><textarea id="csv" placeholder="姓名,学校,电话&#10;示例姓名,,13800000000"></textarea><div class="row" style="margin-top:10px"><label class="file">选择 Excel / CSV 文件<input id="csvf" type="file" accept=".xlsx,.csv,.txt"></label><button class="btn" data-a="imp">导入粘贴内容</button></div></section>';
  h+='<section class="card"><h3>手动新增用户</h3><div class="wform"><input id="nu" placeholder="姓名（必填）"><input id="np" type="tel" maxlength="11" placeholder="手机号（11位，必填）"><input id="ns" placeholder="学校（方便我们了解用户来源）"><input id="no" placeholder="公司 / 组织（方便我们了解用户来源）"><span class="mut">账号开通后，由用户首次登录选择社会或高校开发者身份。</span><button class="btn" data-a="addu">新增并开通</button></div></section></div>';
  var groups=[['all','全部用户'],['social','独立开发者'],['campus','高校开发者'],['ambassador','高校开发者·校园大使'],['unset','待选择身份']];
- var users=byName(db.users).filter(function(u){return ug=='all'||(ug=='ambassador'?isAmbassador(u):ug=='unset'?!devType(u):devType(u)==ug)});
+ var users=byNew(db.users).filter(function(u){return ug=='all'||(ug=='ambassador'?isAmbassador(u):ug=='unset'?!devType(u):devType(u)==ug)});
  h+='<section class="card"><div class="sub-h"><h3>用户列表<small>共 '+db.users.length+' 人</small></h3><button class="btn btn-s" data-a="expusers">导出 Excel</button></div><div class="acct-filter">'+groups.map(function(g){var count=db.users.filter(function(u){return g[0]=='all'||(g[0]=='ambassador'?isAmbassador(u):g[0]=='unset'?!devType(u):devType(u)==g[0])}).length;return '<a class="'+(ug==g[0]?'on':'')+'" data-a="ug" data-v="'+g[0]+'">'+g[1]+' '+count+'</a>'}).join('')+'</div><div class="tw"><table class="acct-table"><tr><th style="min-width:200px">用户信息</th><th>学校 / 组织</th><th>联系方式</th><th>邀请关系</th><th>积分</th><th>任务</th><th>注册时间</th><th style="min-width:210px">操作</th></tr>';
  var m=mo();users.forEach(function(u){var ps=db.parts.filter(function(p){return p.uid==u.id});
  var doing=ps.filter(function(p){var x=pst(p);return x=='doing'||x=='submitted'||x=='revise'}).length;
